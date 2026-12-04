@@ -34,7 +34,7 @@ type ViewerParams = {
   sig:     string | null;
   env:     string | null;
   present: boolean;
-  fields: boolean;   // &fields=true → open in Signature-fields placement (signing flow UX, 4 Dec 2026)
+  fields?: boolean;  // &fields=true → open in Signature-fields placement (signing flow UX, 4 Dec 2026)
   coview:  string | null;
   // Registration token from the bootstrap page when this is a first-time
   // recipient flow. When present and no session exists, the viewer runs
