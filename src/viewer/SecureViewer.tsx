@@ -30,6 +30,7 @@ import { DelegationScreen } from "../components/DelegationScreen";
 import { DownloadModal } from "../components/DownloadModal";
 import { FeedbackMenu, type Decision, type DraftComment, type DraftMarkup, type DraftSignature } from "./FeedbackMenu";
 import { QAPanel } from "./QAPanel";
+import { EsignConsentSheet } from './EsignConsentSheet';
 import { SignaturePad, type SignatureData } from "./SignaturePad";
 import { Icon } from "../components/Icon";
 import { downloadAfsLink, DownloadError, friendlyDownloadError } from "../lib/download";
@@ -184,6 +185,10 @@ export function SecureViewer({ token, sig, env, onClose, present, coviewSessionI
   // w/h/field_id present when the tap was on an owner-placed field (stage 2):
   // the signature is fitted INTO that box and carries the field reference.
   const [pendingSignature, setPendingSignature] = useState<{ page: number; x: number; y: number; w?: number; h?: number; field_id?: string } | null>(null);
+  // Consent to sign electronically (certificate addendum §2): asked once per
+  // signer per document, before the first pad opens. null = not yet agreed.
+  const [esignConsentAt, setEsignConsentAt] = useState<string | null>(null);
+  const [consentFor, setConsentFor] = useState<{ page: number; x: number; y: number; w: number; h: number; field_id: string } | null>(null);
   const [pendingComment, setPendingComment] = useState<{ page: number; x: number; y: number } | null>(null);
   const [pendingText, setPendingText] = useState("");
   const [sending, setSending] = useState(false);
@@ -332,7 +337,9 @@ export function SecureViewer({ token, sig, env, onClose, present, coviewSessionI
       const res = await fetch(`${__API_BASE__}/api/v1/viewer/${file.id}/feedback?session=${encodeURIComponent(sessionId)}`,
         { headers: { "X-App-Platform": "desktop" } });
       if (res.ok) {
-        const entries = (await res.json()).entries ?? [];
+        const payload = await res.json();
+        const entries = payload.entries ?? [];
+        setEsignConsentAt((payload.esign_consent_at as string | null | undefined) ?? null);
         setSentComments(entries.filter((e: { kind: string }) => e.kind === "comment")
           .map((e: { id: string; page: number; x: number; y: number; body: string; recipient_email?: string }) => ({ id: e.id, page: e.page, x: e.x, y: e.y, body: e.body, recipient_email: e.recipient_email })));
         setSentMarkups(entries.filter((e: { kind: string }) => e.kind === "markup")
@@ -509,14 +516,18 @@ export function SecureViewer({ token, sig, env, onClose, present, coviewSessionI
   }, [sessionId, file, refreshFields]);
   // Recipient taps a ghost box → the pad opens; the result fills THAT box.
   const onFieldClick = useCallback((f: { id: string; page: number; x: number; y: number; w: number; h: number }) => {
-    setPendingSignature({ page: f.page, x: f.x, y: f.y, w: f.w, h: f.h, field_id: f.id });
-  }, []);
+    const target = { page: f.page, x: f.x, y: f.y, w: f.w, h: f.h, field_id: f.id };
+    if (!esignConsentAt) { setConsentFor(target); return; }
+    setPendingSignature(target);
+  }, [esignConsentAt]);
   // The owner may tap ONLY their own box, and only when the server marked it signable.
   const onOwnerFieldClick = useCallback((f: { id: string; page: number; x: number; y: number; w: number; h: number }) => {
     const full = fields.find((x) => x.id === f.id);
     if (!full || full.signer_kind !== "owner" || !full.signable) return;
-    setPendingSignature({ page: f.page, x: f.x, y: f.y, w: f.w, h: f.h, field_id: f.id });
-  }, [fields]);
+    const target = { page: f.page, x: f.x, y: f.y, w: f.w, h: f.h, field_id: f.id };
+    if (!esignConsentAt) { setConsentFor(target); return; }
+    setPendingSignature(target);
+  }, [fields, esignConsentAt]);
   // Sent signatures carry field_id → mark those fields signed (no refetch needed).
   useEffect(() => {
     const done = new Set(sentSignatures.map((s) => s.field_id).filter((v): v is string => !!v));
@@ -2203,6 +2214,12 @@ export function SecureViewer({ token, sig, env, onClose, present, coviewSessionI
         />
       )}
 
+      {/* Consent to sign electronically — once per signer per document, before the first pad. */}
+      {consentFor && file && sessionId && (
+        <EsignConsentSheet fileId={file.id} sessionId={sessionId}
+          onAgreed={(at) => { setEsignConsentAt(at); const t = consentFor; setConsentFor(null); setPendingSignature(t); }}
+          onDecline={() => setConsentFor(null)} />
+      )}
       {/* E-signature capture — after tapping a spot in Sign mode. */}
       {(reviewOpen || ownerSigning) && pendingSignature && !locked && (
         <SignaturePad
