@@ -6,7 +6,8 @@ const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif";
 export type SignatureBannerState =
   | { kind: "outstanding"; count: number; page: number; drafted: number; onShow: () => void }
   | { kind: "sent"; senderName: string }
-  | { kind: "saved"; count: number; people: number; busy: boolean; onRequest: () => void; onDismiss: () => void }
+  // 4 Dec 2026 (Pano): one place to act — the panel. The saved banner only reports; its old buttons duplicated the panel's.
+  | { kind: "saved"; count: number; people: number; onDismiss: () => void }
   | { kind: "requested"; emails: string[]; onDismiss: () => void }
   // Signature completion (Release A): the owner's turn, the owner waiting on
   // recipients, and the completed state (both sides).
@@ -32,7 +33,7 @@ export function SignatureRequestBanner({ state }: { state: SignatureBannerState 
           ? <><strong>{state.count} {state.count === 1 ? "place" : "places"} left to sign.</strong> Your signatures are drafts until you press Send.</>
           : <><strong>This document needs your signature.</strong> {state.count} {state.count === 1 ? "place" : "places"} to sign · the first is on page {state.page}</>)}
         {state.kind === "sent" && <><strong>Signed and sent.</strong> {state.senderName} has been notified. You can close the document.</>}
-        {state.kind === "saved" && <><strong>{state.count} {state.count === 1 ? "field" : "fields"} saved.</strong> {state.people > 0 ? `Nobody has been asked yet — send the request to ${state.people === 1 ? "1 person" : `${state.people} people`}.` : "Add a recipient to this document before requesting signatures."}</>}
+        {state.kind === "saved" && <><strong>{state.count} {state.count === 1 ? "field" : "fields"} saved.</strong> {state.people > 0 ? "Nobody has been asked yet — press Request signatures in the panel when you're ready." : "Nobody is waiting to sign yet — add a recipient on the file's page, then request."}</>}
         {state.kind === "requested" && <><strong>Signatures requested.</strong> {state.emails.length === 1 ? `${state.emails[0]} has` : `${state.emails.length} people have`} been emailed. You can close the document.</>}
         {state.kind === "owner_turn" && (state.drafted > 0
           ? <><strong>Your countersignature is a draft.</strong> Press Send to complete the document.</>
@@ -44,8 +45,7 @@ export function SignatureRequestBanner({ state }: { state: SignatureBannerState 
       {state.kind === "completed" && state.onDownload && <button onClick={state.onDownload} disabled={state.downloading} style={btn}>{state.downloading ? "Preparing…" : "Download executed copy (PDF)"}</button>}
       {state.kind === "owner_turn" && <button onClick={state.onShow} style={btn}>Show me</button>}
       {state.kind === "outstanding" && <button onClick={state.onShow} style={btn}>Show me</button>}
-      {state.kind === "saved" && state.people > 0 && <button onClick={state.onRequest} disabled={state.busy} style={btn}>{state.busy ? "Sending…" : "Request signatures"}</button>}
-      {state.kind === "saved" && <button onClick={state.onDismiss} style={quiet}>Later</button>}
+      {state.kind === "saved" && <button onClick={state.onDismiss} style={quiet}>OK</button>}
       {state.kind === "requested" && <button onClick={state.onDismiss} style={quiet}>Got it</button>}
     </div>
   );

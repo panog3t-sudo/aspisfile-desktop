@@ -106,7 +106,7 @@ export function SignatureFieldsPanel({ saved, drafts, recipients, saving, reques
           style={{ flex: 1, background: drafts.length && !needsOwnerBox ? '#2E55D4' : '#26305A', color: '#fff', border: 'none', borderRadius: 10, padding: 10, fontSize: 13, fontWeight: 660, cursor: drafts.length && !needsOwnerBox ? 'pointer' : 'default' }}>
           {saving ? 'Saving…' : `Save ${drafts.length || ''} field${drafts.length === 1 ? '' : 's'}`}
         </button>
-        <button onClick={onClose} style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid #2E3760', background: 'transparent', color: '#EAEFFB', fontSize: 13, cursor: 'pointer' }}>Done</button>
+        <button onClick={onClose} style={{ padding: '10px 14px', borderRadius: 10, border: '1px solid #2E3760', background: 'transparent', color: '#EAEFFB', fontSize: 13, cursor: 'pointer' }}>Close</button>
       </div>
       <div style={{ fontFamily: MONO, fontSize: 10.5, color: '#666E96', marginTop: 9, textAlign: 'center' }}>Each person gets an email with a link to sign. Reminders live on the file&rsquo;s page in your dashboard.</div>
     </FloatingPanel>

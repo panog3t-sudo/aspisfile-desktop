@@ -510,7 +510,8 @@ export function SecureViewer({ token, sig, env, onClose, present, placeFields, c
         body: JSON.stringify({ session_id: sessionId }),
       });
       const d = await res.json().catch(() => ({}));
-      if (res.ok) { setRequestedEmails(d.sent ?? []); setSavedBanner(0); await refreshFields(); }
+      // 4 Dec 2026 (Pano): the request is the end of the job — leave placement, close the panel; the green banner says it was sent.
+      if (res.ok) { setRequestedEmails(d.sent ?? []); setSavedBanner(0); setPlacingFields(false); setFieldDrafts([]); await refreshFields(); }
     } catch { /* leave the banner offering the request */ }
     setRequesting(false);
   }, [sessionId, file, refreshFields]);
@@ -1836,7 +1837,7 @@ export function SecureViewer({ token, sig, env, onClose, present, placeFields, c
         : sentBanner ? <SignatureRequestBanner state={{ kind: "sent", senderName: file.sender?.full_name || "The sender" }} />
         : outstandingFields.length > 0 && !ownerSigning ? <SignatureRequestBanner state={{ kind: "outstanding", count: outstandingFields.length, page: Math.min(...outstandingFields.map((f) => f.page)), drafted: draftedFieldIds.size, onShow: showFirstField }} />
         : requestedEmails ? <SignatureRequestBanner state={{ kind: "requested", emails: requestedEmails, onDismiss: () => setRequestedEmails(null) }} />
-        : savedBanner > 0 && canPlaceFields ? <SignatureRequestBanner state={{ kind: "saved", count: savedBanner, people: fieldRecipients.filter((r) => (r.outstanding ?? 0) > 0).length, busy: requesting, onRequest: requestSignatures, onDismiss: () => setSavedBanner(0) }} />
+        : savedBanner > 0 && canPlaceFields ? <SignatureRequestBanner state={{ kind: "saved", count: savedBanner, people: fieldRecipients.filter((r) => (r.outstanding ?? 0) > 0).length, onDismiss: () => setSavedBanner(0) }} />
         : null
       )}
       {/* Draft pill (recipient): a field signature sits in its box, not yet sent. */}
