@@ -34,6 +34,7 @@ type ViewerParams = {
   sig:     string | null;
   env:     string | null;
   present: boolean;
+  fields: boolean;   // &fields=true → open in Signature-fields placement (signing flow UX, 4 Dec 2026)
   coview:  string | null;
   // Registration token from the bootstrap page when this is a first-time
   // recipient flow. When present and no session exists, the viewer runs
@@ -113,6 +114,9 @@ function extractFromUrl(url: string): ViewerParams | null {
       sig:     parsed.searchParams.get("sig"),
       env:     parsed.searchParams.get("env"),
       present: parsed.searchParams.get("present") === "true",
+      // Signing flow UX (4 Dec 2026): the file page's "place the boxes" button
+      // asks the viewer to open straight into Signature-fields placement.
+      fields:  parsed.searchParams.get("fields") === "true",
       coview,
       rt:      parsed.searchParams.get("rt"),
     };
@@ -1323,6 +1327,7 @@ function AppContent() {
           env={viewerParams.env}
           onClose={() => { setMode("idle"); setViewerParams(null); }}
           present={viewerParams.present}
+          placeFields={viewerParams.fields}
           coviewSessionId={viewerParams.coview}
           onSessionInvalid={handleSessionInvalid}
         />

@@ -104,6 +104,7 @@ type Props = {
   env: string | null;
   onClose: () => void;
   present?: boolean;                  // deep link wants presenter modal
+  placeFields?: boolean;              // deep link wants Signature-fields placement open (signing flow UX, 4 Dec 2026)
   coviewSessionId?: string | null;    // deep link wants auto-join
   // The server rejected our session because THIS device's enrolment is stale
   // (passkey revoked/removed) — App clears the dead session and re-enrols
@@ -111,7 +112,7 @@ type Props = {
   onSessionInvalid?: () => void;
 };
 
-export function SecureViewer({ token, sig, env, onClose, present, coviewSessionId, onSessionInvalid }: Props) {
+export function SecureViewer({ token, sig, env, onClose, present, placeFields, coviewSessionId, onSessionInvalid }: Props) {
   const [file, setFile]               = useState<FileInfo | null>(null);
   const [recipient, setRecipient]     = useState<RecipientInfo | null>(null);
   const [sessionId, setSessionId]     = useState<string | null>(null);
@@ -423,6 +424,12 @@ export function SecureViewer({ token, sig, env, onClose, present, coviewSessionI
   const [fields, setFields] = useState<FieldView[]>([]);
   useEffect(() => { setFields(file?.signature_fields ?? []); }, [file?.id, file?.signature_fields]);
   const canPlaceFields = !!file?.is_owner && file?.signature_fields !== undefined && !completedAt;
+  // Deep link &fields=true: open in placement mode once the owner file is known
+  // (only when placement is offered; a plain open otherwise). Once per mount.
+  const placeFieldsDone = useRef(false);
+  useEffect(() => {
+    if (placeFields && canPlaceFields && !placeFieldsDone.current) { placeFieldsDone.current = true; setPlacingFields(true); }
+  }, [placeFields, canPlaceFields]);
   const completionEnabled = !!file?.is_owner && !!file?.signing;
   const ownerSigning = !!file?.is_owner && !!signing && !signing.completed_at && !!signing.owner_turn;
   const ownerFieldsLeft = ownerSigning ? fields.filter((f) => f.signer_kind === "owner" && f.required && !f.signed).length : 0;
