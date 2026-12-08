@@ -1403,12 +1403,35 @@ export function SecureViewer({ token, sig, env, onClose, present, placeFields, c
 
     const channel = supabase
       .channel(`file-${file.id}`)
-      .on("broadcast", { event: "revocation" }, (payload: { payload?: { reason?: string } }) => {
-        setRevokeReason(payload.payload?.reason);
-        endReasonRef.current = 'revoked';
-        setRevoked(true);
-        sessionStore.clear();
-        void deleteStoredAfs(file.id);   // Clensys 3.5
+      .on("broadcast", { event: "revocation" }, (payload: { payload?: { reason?: string; recipient_id?: string | null } }) => {
+        // The channel is per FILE and the server sends one message per revoked
+        // RECIPIENT. Until 8 Dec 2026 any message blanked every viewer open on
+        // the file ("Access revoked" on a recipient who was not revoked — seen in
+        // testing). The heartbeat is authoritative, so confirm with it first:
+        // 'active' means the message was about someone else → ignore. Any other
+        // answer, or no answer at all, → dark, exactly as before.
+        void (async () => {
+          let status: string = 'unknown';
+          let reason: string | undefined = payload.payload?.reason;
+          try {
+            const res = await fetch(`${__API_BASE__}/api/v1/viewer/${file.id}/heartbeat`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-App-Platform': 'desktop' },
+              body: JSON.stringify({ session_id: sessionId }),
+            });
+            if (res.ok) {
+              const body = await res.json().catch(() => ({}));
+              status = body.status ?? 'unknown';
+              if (status !== 'active') reason = body.reason ?? body.status ?? reason;
+            }
+          } catch { /* no answer: fail safe below */ }
+          if (status === 'active') return;
+          setRevokeReason(reason);
+          endReasonRef.current = 'revoked';
+          setRevoked(true);
+          sessionStore.clear();
+          void deleteStoredAfs(file.id);   // Clensys 3.5
+        })();
       })
       .subscribe();
 
